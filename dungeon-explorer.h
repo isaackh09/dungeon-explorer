@@ -57,6 +57,10 @@ struct Player
     int level = 0;
     int encounters = 0;
     int hits = 1;
+    int defence = 0;
+    bool war_machine = false;
+    bool rage = false;
+    double mult = 1;
     dynamic_array<Item> inventory;
 };
 
@@ -88,10 +92,12 @@ struct GameSession
 
 struct Cards
 {
+    string name;
     int hits = 0;
     int health = 0;
     int damage = 0;
     int heal = 0;
+    int defence = 0;
     string description;
 };
 
@@ -105,6 +111,6 @@ void draw_health_bar(double x, double y, double width, double height, int curren
 void draw_minimap(const dynamic_array<Room> &dungeon_rooms, point_2d current_room_coord);
 void draw_current_room(const Room &room);
 void draw_timing_bar(int current_time, int max_time, int sweet_low, int sweet_high, double x, double y, double width, double height);
-Cards create_card(int hits, int health, int damage, int heal, string description);
+Cards create_card(string name, int hits, int health, int damage, int heal, int defence, string description);
 void handle_level_up_screen(GameSession &session, dynamic_array<Item> available_items, const dynamic_array<Cards> &cards);
 void apply_card(Player &player, const Cards &card);

@@ -66,9 +66,11 @@ Monster create_monster(Difficulty difficulty, bool is_boss, Player player)
     return monster;
 }
 
-Cards create_card(int hits, int health, int damage, int heal, string description)
+Cards create_card(string name, int hits, int health, int damage, int heal, int defence, string description)
 {
     Cards card;
+    card.name = name;
+    card.defence = defence;
     card.hits = hits;
     card.health = health;
     card.damage = damage;

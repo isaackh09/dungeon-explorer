@@ -1,6 +1,7 @@
 #include "splashkit.h"
 #include "splashkit-arrays.h"
 #include "dungeon-explorer.h"
+#include "utilities.h"
 #include <cstdlib>
 #include <ctime>
 #include <cmath>
@@ -8,8 +9,8 @@
 void level_up(Player &player, dynamic_array<Item> available_items)
 {
     player.level += 1;
-    player.damage += 2;
-    player.max_hp += 3;
+    player.damage += 1;
+    player.max_hp += 1;
     player.encounters++;
 
     if (player.level >= 10 && player.encounters == player.level && find_item(player.inventory, available_items[3]) == -1)
@@ -47,6 +48,11 @@ void handle_exploration(GameSession &session, dynamic_array<Item> available_item
         play_sound_effect("select");
         session.pre_pause_state = EXPLORING;
         session.current_state = PAUSED;
+    }
+
+    if (session.player.war_machine == true)
+    {
+        session.player.mult = fmax((session.player.max_hp / 20.0) - 1, 0.5);
     }
 
     double room_x = 50, room_y = 100, room_width = 440, room_height = 440, door_size = 60;
@@ -249,6 +255,12 @@ void handle_monster_encounter(GameSession &session, dynamic_array<Item> availabl
     static int action_timer = 0;
     static int total_attacks = 1;
     static int current_attack = 0;
+    int damage_taken = 0;
+
+    if (session.player.rage == true)
+    {
+        damage_taken = 1 + (session.player.hp/session.player.max_hp);
+    }
 
     if (session.current_monster.is_boss)
         draw_text("=== BOSS ENCOUNTER ===", COLOR_RED, 310, 160);
@@ -314,12 +326,12 @@ void handle_monster_encounter(GameSession &session, dynamic_array<Item> availabl
 
         draw_timing_bar(action_timer, 60, sweet_low, sweet_high, 250, 340, 300, 20);
 
-        int dealt_damage = session.player.damage;
+        int dealt_damage = session.player.damage * (session.player.mult + damage_taken);
 
         if (key_typed(F_KEY))
         {
             if (action_timer > sweet_high || action_timer < sweet_low)
-                dealt_damage = session.player.damage / 2;
+                dealt_damage = (session.player.damage* (session.player.mult + damage_taken)) / 2;
 
             play_sound_effect("attack");
             session.current_monster.hp -= dealt_damage;
@@ -357,7 +369,7 @@ void handle_monster_encounter(GameSession &session, dynamic_array<Item> availabl
         }
         else if (action_timer <= 0)
         {
-            session.current_monster.hp -= (session.player.damage / 2);
+            session.current_monster.hp -= ((session.player.mult * session.player.damage) / 2);
 
             if (session.current_monster.hp <= 0)
             {
@@ -412,7 +424,7 @@ void handle_monster_encounter(GameSession &session, dynamic_array<Item> availabl
             if (action_timer > dodge_high || action_timer < dodge_low)
             {
                 int penalty_dmg = base_dmg + 2;
-                session.player.hp -= penalty_dmg;
+                session.player.hp -= fmax(penalty_dmg - session.player.defence, 1);
                 play_sound_effect("damaged");
             }
 
@@ -426,7 +438,7 @@ void handle_monster_encounter(GameSession &session, dynamic_array<Item> availabl
         {
             play_sound_effect("damaged");
             int penalty_dmg = base_dmg + 4;
-            session.player.hp -= penalty_dmg;
+            session.player.hp -= fmax(penalty_dmg - session.player.defence, 1);
 
             current_attack++;
             if (current_attack < total_attacks)
@@ -507,11 +519,12 @@ void handle_stats_screen(GameSession &session)
     draw_text("HP: " + to_string(session.player.hp) + " / " + to_string(session.player.max_hp), COLOR_GREEN, 260, 235);
     draw_health_bar(260, 260, 280, 16, session.player.hp, session.player.max_hp, COLOR_GREEN, COLOR_DARK_GRAY);
 
-    draw_text("Damage: " + to_string(session.player.damage), COLOR_RED, 260, 295);
-    draw_text("Hits per Attack: " + to_string(session.player.hits), COLOR_CYAN, 260, 330);
-    draw_text("Encounters: " + to_string(session.player.encounters), COLOR_WHITE, 260, 365);
-    draw_text("Run Attempts: " + to_string(session.run_attempts), COLOR_WHITE, 260, 400);
-    draw_text("Inventory Items: " + to_string(length(session.player.inventory)), COLOR_WHITE, 260, 435);
+    draw_text("Damage: " + to_string(static_cast<int>(std::lround(session.player.damage * session.player.mult))), COLOR_RED, 260, 295);
+    draw_text("Defence: " + to_string(session.player.defence), COLOR_BLUE, 260, 325);
+    draw_text("Hits per Attack: " + to_string(session.player.hits), COLOR_CYAN, 260, 355);
+    draw_text("Encounters: " + to_string(session.player.encounters), COLOR_WHITE, 260, 385);
+    draw_text("Run Attempts: " + to_string(session.run_attempts), COLOR_WHITE, 260, 415);
+    draw_text("Inventory Items: " + to_string(length(session.player.inventory)), COLOR_WHITE, 260, 445);
 
     draw_text("Press [ESC] to return to Pause Menu", COLOR_GRAY, 255, 495);
 
@@ -635,52 +648,51 @@ void handle_game_over(GameSession &session)
 dynamic_array<Cards> load_cards()
 {
     dynamic_array<Cards> cards;
-    Cards heal = create_card(0, 0, 0, 20, "Heals 20HP");
+    Cards heal = create_card("Recovery", 0, 0, 0, 20, 0, "Heals 20HP");
     add(cards, heal);
-    Cards damage_up = create_card(0, 0, 5, 0, "Increases damage by 5");
+    Cards damage_up = create_card("Power Up", 0, 0, 5, 0, 0, "Increases damage by 5");
     add(cards, damage_up);
-    Cards hit_speed = create_card(1, 0, 0, 0, "Increases number of hits by 1");
+    Cards hit_speed = create_card("Quick Strike", 1, 0, 0,0, 0, "Increases number of hits by 1");
     add(cards, hit_speed);
-    Cards blitz = create_card(3, 0, 0, 0, "Increases hits by 3 but halves damage");
+    Cards blitz = create_card("Blitz", 3, 0, 0, 0, 0, "Increases hits by 3 but halves damage");
     add(cards, blitz);
-    Cards health_up = create_card(0, 10, 0, 10, "Increases max health by 10, also heals 10HP");
+    Cards health_up = create_card("Vitality", 0, 10, 0, 10, 0, "Increases max health by 10, also heals 10HP");
     add(cards, health_up);
-    Cards glass_cannon = create_card(0, -5, 10, 0, "Increases damage by 10, but reduces max health by 5");
+    Cards glass_cannon = create_card("Glass Cannon", 0, -5, 10, 0, 0, "Increases damage by 10, but reduces max health by 5");
     add(cards, glass_cannon);
+    Cards juggernaut = create_card("Juggernaut", 0, 20, -5, 20, 5, "Increases HP by 20 but reduces damage by 5");
+    add(cards, juggernaut);
+    Cards defence_up = create_card("Defence Up", 0, 0, 0, 0, 3, "Increases defence by 3");
+    add(cards, defence_up);
+    Cards fatty = create_card("War Machine", 0, 0, 0, 0, 0, "Increases damage based on max hp");
+    add(cards, fatty);
+    Cards rage = create_card("Rage", 0, 0, 5, 0, 0, "Increases damage based on lost hp");
+    add(cards, rage);
 
     return cards;
 }
+
 string get_card_title(const Cards &card)
 {
-    if (card.hits >= 3)
-        return "BLITZ";
-    if (card.hits > 0)
-        return "QUICK STRIKE";
-    if (card.damage > 0 && card.health >= 0)
-        return "POWER UP";
-    if (card.health > 0)
-        return "VITALITY";
-    if (card.damage > 5 && card.health < 0)
-    {
-        return "GLASS CANNON";
-    }
-    return "RECOVERY";
+    return card.name;
 }
 
 color get_card_accent(const Cards &card)
 {
-    if (card.hits >= 3)
+    if (card.name == "Blitz")
         return COLOR_ORANGE;
-    if (card.hits > 0)
+    if (card.name == "Quick Strike")
         return COLOR_CYAN;
-    if (card.damage > 0 && card.health >= 0)
+    if (card.name == "Power Up" || card.name == "Rage")
         return COLOR_RED;
-    if (card.health > 0)
+    if (card.name == "Recovery" || card.name == "Vitality")
         return COLOR_GREEN;
-    if (card.damage > 5 && card.health < 0)
-    {
+    if (card.name == "Glass Cannon")
         return COLOR_YELLOW;
-    }
+    if (card.name == "Juggernaut" || card.name == "Defence Up" || card.name == "War Machine")
+        return COLOR_DARK_GREEN;
+    
+
     return COLOR_PINK;
 }
 
@@ -718,13 +730,13 @@ void draw_wrapped_text(const string &text, color text_color, double x, double y,
 
 void apply_card(Player &player, const Cards &card)
 {
-    if (card.hits >= 3)
+    if (card.name == "Blitz")
     {
         player.hits += card.hits;
         player.damage = (player.damage / 2 > 0) ? (player.damage / 2) : 1;
     }
 
-    else if (card.damage > 5)
+    else if (card.name == "Glass Cannon")
     {
         if (player.max_hp < 5)
         {
@@ -739,9 +751,26 @@ void apply_card(Player &player, const Cards &card)
     player.damage += card.damage;
     player.max_hp += card.health;
     player.hp += card.heal;
+    player.defence += card.defence;
+
+    if (card.name == "War Machine")
+    {
+        player.war_machine = true;
+        player.mult = fmax((player.max_hp/20.0) - 1, 0.5);
+    }
+    
+    if (card.name == "Rage")
+    {
+        player.rage = true;
+    }
 
     if (player.hp > player.max_hp)
         player.hp = player.max_hp;
+
+    if (player.damage <= 0)
+    {
+        player.damage = 1;
+    }
 }
 
 void handle_level_up_screen(GameSession &session, dynamic_array<Item> available_items, const dynamic_array<Cards> &cards)
