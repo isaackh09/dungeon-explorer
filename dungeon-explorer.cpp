@@ -45,6 +45,7 @@ void handle_exploration(GameSession &session, dynamic_array<Item> available_item
     if (key_typed(ESCAPE_KEY))
     {
         play_sound_effect("select");
+        session.pre_pause_state = EXPLORING;
         session.current_state = PAUSED;
     }
 
@@ -515,7 +516,7 @@ void handle_pause(GameSession &session, dynamic_array<Item> available_items)
         if (pause_selection == 0)
         {
             pause_selection = 0;
-            session.current_state = EXPLORING;
+            session.current_state = session.pre_pause_state;
         }
         else if (pause_selection == 1)
         {
@@ -532,7 +533,7 @@ void handle_pause(GameSession &session, dynamic_array<Item> available_items)
     {
         play_sound_effect("select");
         pause_selection = 0;
-        session.current_state = EXPLORING;
+        session.current_state = session.pre_pause_state;
     }
 }
 
@@ -841,6 +842,14 @@ void handle_level_up_screen(GameSession &session, dynamic_array<Item> available_
         // Selection prompt at bottom of active card
         if (is_selected)
             draw_text("[ ENTER ]", COLOR_YELLOW, x + 60, y + card_h - 24);
+    }
+
+    if (key_typed(ESCAPE_KEY))
+    {
+        play_sound_effect("select");
+        session.pre_pause_state = LEVEL_UP_SCREEN;
+        session.current_state = PAUSED;
+        return;
     }
 
     draw_text("Use [A/D] or [Left/Right] to choose  |  [Enter] Select", COLOR_GRAY, 195, 515);

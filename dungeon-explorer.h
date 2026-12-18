@@ -71,6 +71,7 @@ struct Monster
 struct GameSession
 {
     GameState current_state = DIFFICULTY_SELECT;
+    GameState pre_pause_state = EXPLORING;
     Difficulty difficulty = MEDIUM;
     dynamic_array<Room> dungeon_rooms;
     Player player;
