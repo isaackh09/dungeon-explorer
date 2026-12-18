@@ -52,7 +52,7 @@ Monster create_monster(Difficulty difficulty, bool is_boss, Player player)
     if (is_boss)
     {
         monster.name = "Boss Monster";
-        monster.hp = fmax(100, (base_hp * 10 * player.level)) + 10;
+        monster.hp = fmax(100, (base_hp * 10 * (player.level + player.damage + player.max_hp)) + 10;
         monster.damage = (difficulty == HARD) ? 8 : 5;
     }
     else
