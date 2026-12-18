@@ -394,7 +394,7 @@ void handle_monster_encounter(GameSession &session, dynamic_array<Item> availabl
     }
     else if (session.encounter_phase == ENEMY_ATTACK_PHASE)
     {
-        static int attack_speed = rnd(1, 3);
+        static int attack_speed = 1;
         action_timer -= attack_speed;
 
         draw_text("Enemy Combo (" + to_string(current_attack + 1) + "/" + to_string(total_attacks) + "): Press [SPACE]!", COLOR_YELLOW, 230, 270);
@@ -434,7 +434,7 @@ void handle_monster_encounter(GameSession &session, dynamic_array<Item> availabl
             else
             {
                 session.encounter_phase = PLAYER_TURN;
-                attack_speed = rnd(1, 3);
+                attack_speed = 1;
             }
         }
     }
