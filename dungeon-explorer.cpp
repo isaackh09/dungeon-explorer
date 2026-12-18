@@ -486,27 +486,65 @@ void handle_menu(GameSession &session)
     }
 }
 
+void handle_stats_screen(GameSession &session)
+{
+    static GameState prev_state = session.pre_pause_state;
+    static bool input_locked = true;
+
+    if (session.current_state != STATS)
+    {
+        prev_state = session.current_state;
+        session.current_state = STATS;
+        input_locked = true;
+    }
+
+    if (!key_down(RETURN_KEY))
+        input_locked = false;
+
+    draw_text("=== CHARACTER STATS ===", COLOR_WHITE, 305, 140);
+
+    draw_text("Level: " + to_string(session.player.level), COLOR_YELLOW, 260, 200);
+    draw_text("HP: " + to_string(session.player.hp) + " / " + to_string(session.player.max_hp), COLOR_GREEN, 260, 235);
+    draw_health_bar(260, 260, 280, 16, session.player.hp, session.player.max_hp, COLOR_GREEN, COLOR_DARK_GRAY);
+
+    draw_text("Damage: " + to_string(session.player.damage), COLOR_RED, 260, 295);
+    draw_text("Hits per Attack: " + to_string(session.player.hits), COLOR_CYAN, 260, 330);
+    draw_text("Encounters: " + to_string(session.player.encounters), COLOR_WHITE, 260, 365);
+    draw_text("Run Attempts: " + to_string(session.run_attempts), COLOR_WHITE, 260, 400);
+    draw_text("Inventory Items: " + to_string(length(session.player.inventory)), COLOR_WHITE, 260, 435);
+
+    draw_text("Press [ESC] to return to Pause Menu", COLOR_GRAY, 255, 495);
+
+    if (!input_locked && key_typed(ESCAPE_KEY))
+    {
+        play_sound_effect("select");
+        session.current_state = prev_state;
+    }
+}
+
 void handle_pause(GameSession &session, dynamic_array<Item> available_items)
 {
     static int pause_selection = 0;
 
     color continue_color = (pause_selection == 0) ? COLOR_YELLOW : COLOR_WHITE;
-    color inventory_color = (pause_selection == 1) ? COLOR_YELLOW : COLOR_WHITE;
-    color quit_color = (pause_selection == 2) ? COLOR_YELLOW : COLOR_WHITE;
+    color stats_color = (pause_selection == 1) ? COLOR_YELLOW : COLOR_WHITE;
+    color inventory_color = (pause_selection == 2) ? COLOR_YELLOW : COLOR_WHITE;
+    color quit_color = (pause_selection == 3) ? COLOR_YELLOW : COLOR_WHITE;
 
-    draw_text("=== PAUSED ===", COLOR_WHITE, 340, 200);
-    draw_text("Continue", continue_color, 360, 280);
-    draw_text("Inventory", inventory_color, 355, 330);
-    draw_text("Quit", quit_color, 375, 380);
+    draw_text("=== PAUSED ===", COLOR_WHITE, 340, 180);
+    draw_text("Continue", continue_color, 360, 250);
+    draw_text("Stats", stats_color, 370, 295);
+    draw_text("Inventory", inventory_color, 355, 340);
+    draw_text("Quit", quit_color, 375, 385);
 
     if (key_typed(DOWN_KEY) || key_typed(S_KEY))
     {
-        pause_selection = (pause_selection + 1) % 3;
+        pause_selection = (pause_selection + 1) % 4;
         play_sound_effect("select");
     }
     else if (key_typed(UP_KEY) || key_typed(W_KEY))
     {
-        pause_selection = (pause_selection - 1 + 3) % 3;
+        pause_selection = (pause_selection - 1 + 4) % 4;
         play_sound_effect("select");
     }
 
@@ -521,9 +559,14 @@ void handle_pause(GameSession &session, dynamic_array<Item> available_items)
         else if (pause_selection == 1)
         {
             pause_selection = 0;
-            handle_open_inventory(session, available_items);
+            handle_stats_screen(session);
         }
         else if (pause_selection == 2)
+        {
+            pause_selection = 0;
+            handle_open_inventory(session, available_items);
+        }
+        else if (pause_selection == 3)
         {
             pause_selection = 0;
             session.current_state = DIFFICULTY_SELECT;
@@ -925,6 +968,11 @@ void handle_game()
                 session.background_music_count = 1;
             }
             handle_exploration(session, available_items);
+        }
+
+        else if (session.current_state == STATS)
+        { 
+            handle_stats_screen(session);
         }
         else if (session.current_state == MONSTER_ENCOUNTER)
         {

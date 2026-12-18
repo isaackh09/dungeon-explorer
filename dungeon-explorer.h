@@ -19,7 +19,8 @@ enum GameState
     PAUSED,
     INVENTORY,
     GAME_OVER,
-    VICTORY
+    VICTORY,
+    STATS
 };
 
 enum EncounterPhase
