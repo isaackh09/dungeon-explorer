@@ -3,6 +3,7 @@
 #include "dungeon-explorer.h"
 #include <cstdlib>
 #include <ctime>
+#include <cmath>
 
 void level_up(Player &player, dynamic_array<Item> available_items)
 {
@@ -102,7 +103,7 @@ void handle_exploration(GameSession &session, dynamic_array<Item> available_item
             if (session.dungeon_rooms[next_index].room_type == 3 || rand() % 100 < 70)
             {
                 bool is_boss = (session.dungeon_rooms[next_index].room_type == 3);
-                session.current_monster = create_monster(session.difficulty, is_boss);
+                session.current_monster = create_monster(session.difficulty, is_boss, session.player);
                 session.current_state = MONSTER_ENCOUNTER;
             }
             else
@@ -226,6 +227,7 @@ void handle_open_inventory(GameSession &session, dynamic_array<Item> available_i
             play_sound_effect("consume");
             session.player.damage += selected_item.attack;
             equipped_knife = true;
+            session.player.hits += 1;
         }
         else if (selected_item.name == "Locket" && session.current_monster.is_boss)
         {
@@ -264,6 +266,7 @@ void handle_monster_encounter(GameSession &session, dynamic_array<Item> availabl
             play_sound_effect("select");
             session.encounter_phase = PLAYER_ATTACK_TIMING;
             action_timer = 60;
+            current_attack = 0;
         }
         else if (key_typed(P_KEY))
         {
@@ -337,6 +340,11 @@ void handle_monster_encounter(GameSession &session, dynamic_array<Item> availabl
                     session.current_state = LEVEL_UP_SCREEN;
                 }
             }
+            else if (current_attack + 1 < session.player.hits)
+            {
+                current_attack++;
+                action_timer = 60;
+            }
             else
             {
                 delay(400);
@@ -367,10 +375,19 @@ void handle_monster_encounter(GameSession &session, dynamic_array<Item> availabl
             }
             else
             {
-                session.encounter_phase = ENEMY_ATTACK_PHASE;
-                action_timer = 90;
-                total_attacks = rnd(1, 4);
-                current_attack = 0;
+                if (current_attack + 1 < session.player.hits)
+                {
+                    current_attack++;
+                    action_timer = 60;
+                }
+
+                else
+                {
+                    session.encounter_phase = ENEMY_ATTACK_PHASE;
+                    action_timer = 90;
+                    total_attacks = rnd(1, 4);
+                    current_attack = 0;
+                }
             }
         }
     }
@@ -571,6 +588,280 @@ void handle_game_over(GameSession &session)
     }
 }
 
+dynamic_array<Cards> load_cards()
+{
+    dynamic_array<Cards> cards;
+    Cards heal = create_card(0, 0, 0, 20, "Heals 20HP");
+    add(cards, heal);
+    Cards damage_up = create_card(0, 0, 5, 0, "Increases damage by 5");
+    add(cards, damage_up);
+    Cards hit_speed = create_card(1, 0, 0, 0, "Increases number of hits by 1");
+    add(cards, hit_speed);
+    Cards blitz = create_card(3, 0, 0, 0, "Increases hits by 3 but halves damage");
+    add(cards, blitz);
+    Cards health_up = create_card(0, 10, 0, 10, "Increases max health by 10, also heals 10HP");
+    add(cards, health_up);
+    Cards glass_cannon = create_card(0, -5, 10, 0, "Increases damage by 10, but reduces max health by 5");
+    add(cards, glass_cannon);
+
+    return cards;
+}
+string get_card_title(const Cards &card)
+{
+    if (card.hits >= 3)
+        return "BLITZ";
+    if (card.hits > 0)
+        return "QUICK STRIKE";
+    if (card.damage > 0 && card.health >= 0)
+        return "POWER UP";
+    if (card.health > 0)
+        return "VITALITY";
+    if (card.damage > 5 && card.health < 0)
+    {
+        return "GLASS CANNON";
+    }
+    return "RECOVERY";
+}
+
+color get_card_accent(const Cards &card)
+{
+    if (card.hits >= 3)
+        return COLOR_ORANGE;
+    if (card.hits > 0)
+        return COLOR_CYAN;
+    if (card.damage > 0 && card.health >= 0)
+        return COLOR_RED;
+    if (card.health > 0)
+        return COLOR_GREEN;
+    if (card.damage > 5 && card.health < 0)
+    {
+        return COLOR_YELLOW;
+    }
+    return COLOR_PINK;
+}
+
+void draw_wrapped_text(const string &text, color text_color, double x, double y, int max_chars_per_line, double line_height)
+{
+    string line = "";
+    string word = "";
+    double cur_y = y;
+
+    for (int i = 0; i <= (int)text.length(); i++)
+    {
+        if (i == (int)text.length() || text[i] == ' ')
+        {
+            if (line.length() + word.length() > (size_t)max_chars_per_line && line.length() > 0)
+            {
+                draw_text(line, text_color, x, cur_y);
+                cur_y += line_height;
+                line = word;
+            }
+            else
+            {
+                line = (line.length() == 0) ? word : (line + " " + word);
+            }
+            word = "";
+        }
+        else
+        {
+            word += text[i];
+        }
+    }
+
+    if (line.length() > 0)
+        draw_text(line, text_color, x, cur_y);
+}
+
+void apply_card(Player &player, const Cards &card)
+{
+    if (card.hits >= 3)
+    {
+        player.hits += card.hits;
+        player.damage = (player.damage / 2 > 0) ? (player.damage / 2) : 1;
+    }
+
+    else if (card.damage > 5)
+    {
+        if (player.max_hp < 5)
+        {
+            player.max_hp = 6;
+        }
+    }
+    else
+    {
+        player.hits += card.hits;
+    }
+
+    player.damage += card.damage;
+    player.max_hp += card.health;
+    player.hp += card.heal;
+
+    if (player.hp > player.max_hp)
+        player.hp = player.max_hp;
+}
+
+void handle_level_up_screen(GameSession &session, dynamic_array<Item> available_items, const dynamic_array<Cards> &cards)
+{
+    static bool initialized = false;
+    static int offered[3] = {0, 1, 2};
+    static int selected = 1; // start in the middle card
+    static double anim_timer = 0.0;
+    static double card_lift[3] = {0.0, 0.0, 0.0};
+    static int input_lock_frames = 10;
+
+    int total_cards = length(cards);
+
+    // Pick 3 unique random cards once when entering LEVEL_UP_SCREEN
+    if (!initialized && total_cards >= 3)
+    {
+        int picked = 0;
+        while (picked < 3)
+        {
+            int idx = rnd(0, total_cards - 1);
+            bool duplicate = false;
+            for (int j = 0; j < picked; j++)
+            {
+                if (offered[j] == idx)
+                {
+                    duplicate = true;
+                    break;
+                }
+            }
+            if (!duplicate)
+            {
+                offered[picked] = idx;
+                picked++;
+            }
+        }
+        selected = 1;
+        anim_timer = 0.0;
+        card_lift[0] = card_lift[1] = card_lift[2] = 0.0;
+        input_lock_frames = 10; // prevents accidental instant select from held Enter
+        initialized = true;
+    }
+
+    anim_timer += 1.0;
+    if (input_lock_frames > 0)
+        input_lock_frames--;
+
+    // Navigation
+    if (key_typed(LEFT_KEY) || key_typed(A_KEY))
+    {
+        selected = (selected + 2) % 3;
+        play_sound_effect("select");
+    }
+    else if (key_typed(RIGHT_KEY) || key_typed(D_KEY))
+    {
+        selected = (selected + 1) % 3;
+        play_sound_effect("select");
+    }
+
+    // Header text with subtle floating pulse
+    double title_bob = sin(anim_timer * 0.08) * 3.0;
+    draw_text("=== MONSTER DEFEATED ===", COLOR_GREEN, 290, 95);
+    draw_text("LEVEL UP!  Choose a Reward Card", COLOR_YELLOW, 270, 128 + title_bob);
+
+    // Slide-in progress (0 -> 1 over ~25 frames)
+    double slide_t = anim_timer / 25.0;
+    if (slide_t > 1.0)
+        slide_t = 1.0;
+
+    double card_w = 190;
+    double card_h = 260;
+    double spacing = 35;
+    double start_x = (800 - (card_w * 3 + spacing * 2)) / 2.0; // centered on 800px window
+    double base_y = 200;
+
+    for (int i = 0; i < 3; i++)
+    {
+        bool is_selected = (i == selected);
+        double target_lift = is_selected ? 22.0 : 0.0;
+        card_lift[i] += (target_lift - card_lift[i]) * 0.2;
+
+        // Stagger each card's entrance slightly
+        double card_delay = i * 6.0;
+        double local_t = (anim_timer - card_delay) / 22.0;
+        if (local_t < 0.0)
+            local_t = 0.0;
+        if (local_t > 1.0)
+            local_t = 1.0;
+        double local_ease = 1.0 - (1.0 - local_t) * (1.0 - local_t) * (1.0 - local_t);
+
+        double x = start_x + i * (card_w + spacing);
+        double y = base_y + (1.0 - local_ease) * 140.0 - card_lift[i];
+
+        const Cards &card = cards[offered[i]];
+        color accent = get_card_accent(card);
+
+        // Drop shadow
+        fill_rectangle(rgba_color(0, 0, 0, 150), x + 6, y + 10, card_w, card_h);
+
+        // Outer glow border when selected
+        if (is_selected)
+        {
+            double pulse = 2.0 + sin(anim_timer * 0.15) * 1.5;
+            fill_rectangle(accent, x - pulse - 2, y - pulse - 2, card_w + (pulse + 2) * 2, card_h + (pulse + 2) * 2);
+        }
+
+        // Card body
+        color bg_color = is_selected ? rgb_color(38, 38, 56) : rgb_color(24, 24, 34);
+        fill_rectangle(bg_color, x, y, card_w, card_h);
+
+        // Card border
+        draw_rectangle(is_selected ? COLOR_YELLOW : COLOR_GRAY, x, y, card_w, card_h);
+
+        // Colored top banner
+        fill_rectangle(accent, x, y, card_w, 42);
+        draw_text(get_card_title(card), COLOR_BLACK, x + 16, y + 15);
+
+        // Simple icon box in the middle
+        fill_rectangle(rgb_color(18, 18, 26), x + 55, y + 60, 80, 56);
+        draw_rectangle(accent, x + 55, y + 60, 80, 56);
+
+        string stat_badge = "";
+        if (card.hits >= 3)
+            stat_badge = "+" + to_string(card.hits) + " HIT";
+        else if (card.hits > 0)
+            stat_badge = "+" + to_string(card.hits) + " HIT";
+        else if (card.damage > 0)
+            stat_badge = "+" + to_string(card.damage) + " DMG";
+        else if (card.health > 0)
+            stat_badge = "+" + to_string(card.health) + " HP";
+        else
+            stat_badge = "+" + to_string(card.heal) + " HP";
+
+        draw_text(stat_badge, accent, x + 65, y + 83);
+
+        // Divider line
+        draw_line(rgb_color(80, 80, 100), x + 16, y + 132, x + card_w - 16, y + 132);
+
+        // Wrapped description
+        draw_wrapped_text(card.description, COLOR_WHITE, x + 16, y + 148, 20, 20);
+
+        // Selection prompt at bottom of active card
+        if (is_selected)
+            draw_text("[ ENTER ]", COLOR_YELLOW, x + 60, y + card_h - 24);
+    }
+
+    draw_text("Use [A/D] or [Left/Right] to choose  |  [Enter] Select", COLOR_GRAY, 195, 515);
+
+    // Confirm selection
+    if (input_lock_frames == 0 && key_typed(RETURN_KEY))
+    {
+        apply_card(session.player, cards[offered[selected]]);
+        play_sound_effect("consume");
+        initialized = false; // reset so next level-up rolls 3 fresh cards
+
+        if (find_item(session.player.inventory, available_items[3]) == -1)
+        {
+            stop_music();
+            resume_music();
+        }
+        session.background_music_count = 0;
+        session.current_state = EXPLORING;
+    }
+}
+
 void handle_game()
 {
     GameSession session;
@@ -580,6 +871,8 @@ void handle_game()
     Item attack_potion = read_item("Attack Up", 0, 5);
     Item knife = read_item("Knife", 0, 20);
     Item locket = read_item("Locket", 0, 0);
+
+    dynamic_array<Cards> cards = load_cards();
 
     dynamic_array<Item> available_items;
     add(available_items, healing_potion);
@@ -672,21 +965,7 @@ void handle_game()
         }
         else if (session.current_state == LEVEL_UP_SCREEN)
         {
-            draw_text("=== MONSTER DEFEATED ===", COLOR_GREEN, 290, 200);
-            draw_text("Level up!", COLOR_WHITE, 360, 250);
-            draw_text("Press [Enter] to continue exploring", COLOR_YELLOW, 250, 310);
-
-            if (key_typed(RETURN_KEY))
-            {
-                play_sound_effect("select");
-                if (find_item(session.player.inventory, available_items[3]) == -1)
-                {
-                    stop_music();
-                    resume_music();
-                }
-                session.background_music_count = 0;
-                session.current_state = EXPLORING;
-            }
+            handle_level_up_screen(session, available_items, cards);
         }
         else if (session.current_state == PAUSED)
         {

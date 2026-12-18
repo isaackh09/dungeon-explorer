@@ -36,7 +36,7 @@ int find_item(dynamic_array<Item> inventory, Item target)
     return -1;
 }
 
-Monster create_monster(Difficulty difficulty, bool is_boss)
+Monster create_monster(Difficulty difficulty, bool is_boss, Player player)
 {
     Monster monster;
     monster.is_boss = is_boss;
@@ -52,18 +52,30 @@ Monster create_monster(Difficulty difficulty, bool is_boss)
     if (is_boss)
     {
         monster.name = "Boss Monster";
-        monster.hp = base_hp * 8;
+        monster.hp = (base_hp * 8 * player.level) + 10;
         monster.damage = (difficulty == HARD) ? 8 : 5;
     }
     else
     {
         monster.name = "Wild Monster";
-        monster.hp = base_hp;
+        monster.hp = (base_hp * player.level) + 10;
         monster.damage = (difficulty == HARD) ? 5 : 3;
     }
 
     monster.max_hp = monster.hp;
     return monster;
+}
+
+Cards create_card(int hits, int health, int damage, int heal, string description)
+{
+    Cards card;
+    card.hits = hits;
+    card.health = health;
+    card.damage = damage;
+    card.heal = heal;
+    card.description = description;
+
+    return card;
 }
 
 void generate_dungeon(dynamic_array<Room> &dungeon_rooms)

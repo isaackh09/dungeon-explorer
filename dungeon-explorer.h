@@ -55,6 +55,7 @@ struct Player
     int damage = 10;
     int level = 0;
     int encounters = 0;
+    int hits = 1;
     dynamic_array<Item> inventory;
 };
 
@@ -83,8 +84,17 @@ struct GameSession
     int menu_selection = 0;
 };
 
+struct Cards
+{
+    int hits = 0;
+    int health = 0;
+    int damage = 0;
+    int heal = 0;
+    string description;
+};
+
 Item read_item(string name_, int heal_, int attack_);
-Monster create_monster(Difficulty difficulty, bool is_boss);
+Monster create_monster(Difficulty difficulty, bool is_boss, Player player);
 int find_room(const dynamic_array<Room> &dungeon_rooms, int target_x, int target_y);
 int find_item(dynamic_array<Item> inventory, Item target);
 void generate_dungeon(dynamic_array<Room> &dungeon_rooms);
@@ -93,3 +103,6 @@ void draw_health_bar(double x, double y, double width, double height, int curren
 void draw_minimap(const dynamic_array<Room> &dungeon_rooms, point_2d current_room_coord);
 void draw_current_room(const Room &room);
 void draw_timing_bar(int current_time, int max_time, int sweet_low, int sweet_high, double x, double y, double width, double height);
+Cards create_card(int hits, int health, int damage, int heal, string description);
+void handle_level_up_screen(GameSession &session, dynamic_array<Item> available_items, const dynamic_array<Cards> &cards);
+void apply_card(Player &player, const Cards &card);
