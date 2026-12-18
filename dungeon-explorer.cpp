@@ -299,7 +299,7 @@ void handle_monster_encounter(GameSession &session, dynamic_array<Item> availabl
                 session.run_attempts++;
                 session.encounter_phase = ENEMY_ATTACK_PHASE;
                 action_timer = 90;
-                total_attacks = rnd(1, 4);
+                total_attacks = rnd(1, fmax(session.player.level, 4));
                 current_attack = 0;
             }
         }
@@ -351,7 +351,7 @@ void handle_monster_encounter(GameSession &session, dynamic_array<Item> availabl
                 delay(400);
                 session.encounter_phase = ENEMY_ATTACK_PHASE;
                 action_timer = 90;
-                total_attacks = rnd(1, 4);
+                total_attacks = rnd(1, fmax(session.player.level, 4));
                 current_attack = 0;
             }
         }
@@ -386,7 +386,7 @@ void handle_monster_encounter(GameSession &session, dynamic_array<Item> availabl
                 {
                     session.encounter_phase = ENEMY_ATTACK_PHASE;
                     action_timer = 90;
-                    total_attacks = rnd(1, 4);
+                    total_attacks = rnd(1, fmax(session.player.level, 4));
                     current_attack = 0;
                 }
             }

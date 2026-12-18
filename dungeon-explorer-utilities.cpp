@@ -52,13 +52,13 @@ Monster create_monster(Difficulty difficulty, bool is_boss, Player player)
     if (is_boss)
     {
         monster.name = "Boss Monster";
-        monster.hp = (base_hp * 8 * player.level) + 10;
+        monster.hp = fmax(100, (base_hp * 10 * player.level)) + 10;
         monster.damage = (difficulty == HARD) ? 8 : 5;
     }
     else
     {
         monster.name = "Wild Monster";
-        monster.hp = (base_hp * player.level) + 10;
+        monster.hp = fmax(20, (base_hp * player.level)) + 10;
         monster.damage = (difficulty == HARD) ? 5 : 3;
     }
 
